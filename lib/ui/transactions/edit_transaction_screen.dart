@@ -54,33 +54,41 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
       _categoryId = widget.initialCategoryId ?? _categoryId;
       _loadedInitials = true;
     }
-
-    if (_loadedExisting) return;
-    final tx = context.read<TransactionsController>();
-    final existing = widget.id == null ? null : tx.byId(widget.id!);
-    if (existing == null) return;
-
-    _type = existing.type;
-    _accountId = existing.accountId;
-    _categoryId = existing.categoryId;
-    _date = existing.date;
-    _amountController.text = existing.amount.toString();
-    _noteController.text = existing.note;
-    _attachmentUrls = existing.attachmentUrls;
-    _loadedExisting = true;
   }
 
   @override
   Widget build(BuildContext context) {
-    final accounts = context.watch<AccountsController>().accounts;
+    final accountsController = context.watch<AccountsController>();
+    final accounts = accountsController.accounts;
     final categoriesController = context.watch<CategoriesController>();
     final txController = context.watch<TransactionsController>();
 
     final isEditing = widget.id != null;
+    if (isEditing && !_loadedExisting) {
+      final existing = txController.byId(widget.id!);
+      if (existing != null) {
+        _applyExisting(existing);
+      }
+    }
+
     final categoryType =
         _type == TransactionType.income ? CategoryType.income : CategoryType.expense;
     final categories = categoriesController.byType(categoryType);
     final canCreate = accounts.isNotEmpty && categories.isNotEmpty;
+    final editingEntry = isEditing ? txController.byId(widget.id!) : null;
+    final availableForSelectedAccount = _accountId == null
+      ? null
+      : _availableBalanceBeforeSubmit(
+        txController: txController,
+        accountsController: accountsController,
+        accountId: _accountId!,
+        oldEntry: editingEntry,
+        );
+    final parsedAmount = int.tryParse(_amountController.text.trim());
+    final projectedForSelectedAccount =
+      (_accountId == null || parsedAmount == null || parsedAmount <= 0)
+        ? null
+        : availableForSelectedAccount! + _signedAmount(_type, parsedAmount);
 
     return Scaffold(
       appBar: AppBar(
@@ -239,6 +247,22 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                   ),
                   validator: (v) => (v == null || v.isEmpty) ? 'Chọn ví' : null,
                 ),
+                if (availableForSelectedAccount != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    projectedForSelectedAccount == null
+                        ? 'Số dư còn lại: ${Formatters.money(availableForSelectedAccount)}'
+                        : 'Số dư còn lại: ${Formatters.money(availableForSelectedAccount)} • Sau giao dịch: ${Formatters.money(projectedForSelectedAccount)}',
+                    style: TextStyle(
+                      color: _type == TransactionType.expense &&
+                              projectedForSelectedAccount != null &&
+                              projectedForSelectedAccount < 0
+                          ? Theme.of(context).colorScheme.error
+                          : Theme.of(context).hintColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 _FieldLabel('Ngày ${_type == TransactionType.expense ? 'chi tiêu' : 'ghi nhận'}'),
                 const SizedBox(height: 8),
@@ -306,8 +330,37 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     final amount = int.tryParse(_amountController.text.trim());
     if (amount == null) return;
 
+    final accountsController = context.read<AccountsController>();
+    final oldEntry = isEditing ? txController.byId(widget.id!) : null;
+    final projectedBalance = _projectedBalanceAfterSubmit(
+      txController: txController,
+      accountsController: accountsController,
+      accountId: _accountId!,
+      amount: amount,
+      type: _type,
+      oldEntry: oldEntry,
+    );
+    if (_type == TransactionType.expense && projectedBalance < 0) {
+      final available = _availableBalanceBeforeSubmit(
+        txController: txController,
+        accountsController: accountsController,
+        accountId: _accountId!,
+        oldEntry: oldEntry,
+      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Số dư ví không đủ. Bạn chỉ còn ${Formatters.money(available < 0 ? 0 : available)} để chi.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
     if (isEditing) {
-      final old = txController.byId(widget.id!);
+      final old = oldEntry;
       if (old == null) return;
       await txController.update(
         TransactionEntry(
@@ -334,6 +387,58 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     }
 
     if (context.mounted) context.pop();
+  }
+
+  int _projectedBalanceAfterSubmit({
+    required TransactionsController txController,
+    required AccountsController accountsController,
+    required String accountId,
+    required int amount,
+    required TransactionType type,
+    required TransactionEntry? oldEntry,
+  }) {
+    var current = accountsController.currentBalance(
+      accountId,
+      transactions: txController.transactions,
+    );
+
+    if (oldEntry != null && oldEntry.accountId == accountId) {
+      current -= _signedAmount(oldEntry.type, oldEntry.amount);
+    }
+
+    final next = current + _signedAmount(type, amount);
+    return next;
+  }
+
+  int _availableBalanceBeforeSubmit({
+    required TransactionsController txController,
+    required AccountsController accountsController,
+    required String accountId,
+    required TransactionEntry? oldEntry,
+  }) {
+    var available = accountsController.currentBalance(
+      accountId,
+      transactions: txController.transactions,
+    );
+    if (oldEntry != null && oldEntry.accountId == accountId) {
+      available -= _signedAmount(oldEntry.type, oldEntry.amount);
+    }
+    return available;
+  }
+
+  int _signedAmount(TransactionType type, int amount) {
+    return type == TransactionType.income ? amount : -amount;
+  }
+
+  void _applyExisting(TransactionEntry existing) {
+    _type = existing.type;
+    _accountId = existing.accountId;
+    _categoryId = existing.categoryId;
+    _date = existing.date;
+    _amountController.text = existing.amount.toString();
+    _noteController.text = existing.note;
+    _attachmentUrls = existing.attachmentUrls;
+    _loadedExisting = true;
   }
 }
 

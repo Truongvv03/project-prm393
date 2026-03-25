@@ -30,7 +30,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
     final now = DateTime.now();
     final items = tx.transactions
-        .where((t) => t.type == TransactionType.expense)
         .where((t) {
       if (_range == _Range.today) {
         return t.date.year == now.year &&
@@ -58,12 +57,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       return cat.contains(q) || acc.contains(q) || note.contains(q);
     })
         .toList(growable: false);
-    final filteredTotal = items.fold(0, (sum, t) => sum + t.amount);
+    final filteredTotal = items.fold(
+      0,
+      (sum, t) => sum + (t.type == TransactionType.income ? t.amount : -t.amount),
+    );
     final groupedItems = _groupByDate(items);
 
     int sumFor(_Range r) {
-      Iterable<TransactionEntry> base = tx.transactions
-          .where((t) => t.type == TransactionType.expense);
+      Iterable<TransactionEntry> base = tx.transactions;
       if (r == _Range.today) {
         base = base.where((t) =>
             t.date.year == now.year &&
@@ -78,12 +79,15 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         final end = DateTime(now.year, now.month + 1);
         base = base.where((t) => !t.date.isBefore(start) && t.date.isBefore(end));
       }
-      return base.fold(0, (sum, t) => sum + t.amount);
+      return base.fold(
+        0,
+        (sum, t) => sum + (t.type == TransactionType.income ? t.amount : -t.amount),
+      );
     }
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Chi tiêu'),
+        title: const Text('Giao dịch'),
         actions: [
           IconButton(
             tooltip: 'Lọc',
@@ -222,7 +226,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 child: Column(
                   children: [
                     const Text(
-                      'Tổng chi tiêu',
+                      'Dòng tiền ròng',
                       style: TextStyle(
                         color: Colors.white70,
                         fontWeight: FontWeight.w700,
@@ -273,7 +277,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Hãy thêm một khoản chi hoặc đổi bộ lọc để xem dữ liệu.',
+                          'Hãy thêm giao dịch hoặc đổi bộ lọc để xem dữ liệu.',
                           textAlign: TextAlign.center,
                           style: TextStyle(color: Theme.of(context).hintColor),
                         ),
@@ -281,7 +285,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         FilledButton.icon(
                           onPressed: () => context.go('/transactions/new?type=expense'),
                           icon: const Icon(Icons.add),
-                          label: const Text('Thêm chi tiêu'),
+                          label: const Text('Thêm giao dịch'),
                         ),
                       ],
                     ),
@@ -305,7 +309,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                             padding: const EdgeInsets.only(bottom: 10),
                             child: AnimatedAppear(
                               delay: Duration(milliseconds: 60 * (j + (i * 2))),
-                              child: _ExpenseTile(
+                              child: _TransactionTile(
                                 entry: groupedItems[i].entries[j],
                                 categoryName: categories
                                         .byId(groupedItems[i].entries[j].categoryId)
@@ -354,8 +358,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 }
 
 int _countFor(TransactionsController tx, _Range r, DateTime now) {
-  Iterable<TransactionEntry> base =
-      tx.transactions.where((t) => t.type == TransactionType.expense);
+  Iterable<TransactionEntry> base = tx.transactions;
   if (r == _Range.today) {
     base = base.where((t) =>
         t.date.year == now.year && t.date.month == now.month && t.date.day == now.day);
@@ -481,8 +484,8 @@ class _AnimatedFilterChip extends StatelessWidget {
   }
 }
 
-class _ExpenseTile extends StatelessWidget {
-  const _ExpenseTile({
+class _TransactionTile extends StatelessWidget {
+  const _TransactionTile({
     required this.entry,
     required this.categoryName,
     required this.accountName,
@@ -496,7 +499,10 @@ class _ExpenseTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final amountColor = Theme.of(context).colorScheme.error;
+    final isIncome = entry.type == TransactionType.income;
+    final amountColor = isIncome
+        ? Theme.of(context).colorScheme.primary
+        : Theme.of(context).colorScheme.error;
 
     return SectionCard(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -508,10 +514,10 @@ class _ExpenseTile extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: const Color(0xFFFFEAEA),
+                color: isIncome ? const Color(0xFFEAF7EE) : const Color(0xFFFFEAEA),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Icon(Icons.remove),
+              child: Icon(isIncome ? Icons.add : Icons.remove),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -535,7 +541,7 @@ class _ExpenseTile extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Text(
-              '-${Formatters.money(entry.amount)}',
+              '${isIncome ? '+' : '-'}${Formatters.money(entry.amount)}',
               style: TextStyle(fontWeight: FontWeight.w900, color: amountColor),
             ),
           ],

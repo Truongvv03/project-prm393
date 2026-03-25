@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/account.dart';
+import '../models/transaction_entry.dart';
 import '../services/remote/firestore_collection_service.dart';
 import 'auth_controller.dart';
 
@@ -35,6 +36,23 @@ class AccountsController extends ChangeNotifier {
       if (a.id == id) return a;
     }
     return null;
+  }
+
+  int currentBalance(
+    String accountId, {
+    required List<TransactionEntry> transactions,
+  }) {
+    final account = byId(accountId);
+    if (account == null) return 0;
+
+    final net = transactions
+        .where((t) => t.accountId == accountId)
+        .fold<int>(0, (sum, t) {
+      if (t.type == TransactionType.income) return sum + t.amount;
+      return sum - t.amount;
+    });
+
+    return account.balanceStart + net;
   }
 
   void _syncDataSource() {

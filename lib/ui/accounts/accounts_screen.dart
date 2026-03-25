@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/formatters.dart';
 import '../../models/account.dart';
 import '../../state/accounts_controller.dart';
+import '../../state/transactions_controller.dart';
 
 class AccountsScreen extends StatelessWidget {
   const AccountsScreen({super.key});
@@ -11,6 +12,7 @@ class AccountsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AccountsController>();
+    final txController = context.watch<TransactionsController>();
     final accounts = controller.accounts;
 
     return Scaffold(
@@ -32,9 +34,13 @@ class AccountsScreen extends StatelessWidget {
               separatorBuilder: (context, index) => const Divider(height: 1),
               itemBuilder: (context, index) {
                 final a = accounts[index];
+                final currentBalance = controller.currentBalance(
+                  a.id,
+                  transactions: txController.transactions,
+                );
                 return ListTile(
                   title: Text(a.name),
-                  subtitle: Text('Số dư ban đầu: ${Formatters.money(a.balanceStart)}'),
+                  subtitle: Text('Số dư còn lại: ${Formatters.money(currentBalance)}'),
                   trailing: IconButton(
                     tooltip: 'Xoá',
                     icon: const Icon(Icons.delete_outline),
