@@ -135,6 +135,8 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
     required DateTime month,
     Budget? existing,
   }) async {
+    final parentContext = context;
+    final messenger = ScaffoldMessenger.maybeOf(parentContext);
     final budgetsController = context.read<BudgetsController>();
     final categoriesController = context.read<CategoriesController>();
 
@@ -145,9 +147,9 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
     );
     final formKey = GlobalKey<FormState>();
 
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
+    final saved = await showDialog<bool>(
+      context: parentContext,
+      builder: (dialogContext) => AlertDialog(
         title: Text(existing == null ? 'Tạo ngân sách' : 'Sửa ngân sách'),
         content: Form(
           key: formKey,
@@ -180,41 +182,50 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('Huỷ'),
           ),
           FilledButton(
-            onPressed: () async {
+            onPressed: () {
               if (!formKey.currentState!.validate()) return;
-              final limit = int.tryParse(limitController.text.trim());
-              if (limit == null) return;
-              final selectedCategoryId = categoryId!;
-
-              if (existing == null) {
-                await budgetsController.create(
-                  month: month,
-                  categoryId: selectedCategoryId,
-                  limit: limit,
-                );
-              } else {
-                await budgetsController.update(
-                  Budget(
-                    id: existing.id,
-                    monthKey: existing.monthKey,
-                    categoryId: selectedCategoryId,
-                    limit: limit,
-                    createdAt: existing.createdAt,
-                  ),
-                );
-              }
-
-              if (context.mounted) Navigator.of(context).pop();
+              Navigator.of(dialogContext).pop(true);
             },
             child: const Text('Lưu'),
           ),
         ],
       ),
     );
+
+    if (saved == true) {
+      final limit = int.tryParse(limitController.text.trim());
+      final selectedCategoryId = categoryId;
+
+      if (limit != null && selectedCategoryId != null && parentContext.mounted) {
+        try {
+          if (existing == null) {
+            await budgetsController.create(
+              month: month,
+              categoryId: selectedCategoryId,
+              limit: limit,
+            );
+          } else {
+            await budgetsController.update(
+              Budget(
+                id: existing.id,
+                monthKey: existing.monthKey,
+                categoryId: selectedCategoryId,
+                limit: limit,
+                createdAt: existing.createdAt,
+              ),
+            );
+          }
+        } catch (e) {
+          messenger?.showSnackBar(
+            SnackBar(content: Text('Lưu ngân sách thất bại: $e')),
+          );
+        }
+      }
+    }
 
     limitController.dispose();
   }

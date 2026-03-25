@@ -87,13 +87,15 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     required CategoryType type,
     Category? existing,
   }) async {
+    final parentContext = context;
+    final messenger = ScaffoldMessenger.maybeOf(parentContext);
     final controller = context.read<CategoriesController>();
     final nameController = TextEditingController(text: existing?.name ?? '');
     final formKey = GlobalKey<FormState>();
 
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
+    final saved = await showDialog<bool>(
+      context: parentContext,
+      builder: (dialogContext) => AlertDialog(
         title: Text(existing == null ? 'Thêm danh mục' : 'Sửa danh mục'),
         content: Form(
           key: formKey,
@@ -128,34 +130,44 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('Huỷ'),
           ),
           FilledButton(
-            onPressed: () async {
+            onPressed: () {
               if (!formKey.currentState!.validate()) return;
-              final name = nameController.text;
-
-              if (existing == null) {
-                await controller.create(name: name, type: type);
-              } else {
-                await controller.update(
-                  Category(
-                    id: existing.id,
-                    name: name.trim(),
-                    type: existing.type,
-                    createdAt: existing.createdAt,
-                  ),
-                );
-              }
-
-              if (context.mounted) Navigator.of(context).pop();
+              Navigator.of(dialogContext).pop(true);
             },
             child: const Text('Lưu'),
           ),
         ],
       ),
     );
+
+    if (saved == true) {
+      final name = nameController.text;
+
+      if (parentContext.mounted) {
+        try {
+          if (existing == null) {
+            await controller.create(name: name, type: type);
+          } else {
+            await controller.update(
+              Category(
+                id: existing.id,
+                name: name.trim(),
+                type: existing.type,
+                createdAt: existing.createdAt,
+              ),
+            );
+          }
+        } catch (e) {
+          messenger?.showSnackBar(
+            SnackBar(content: Text('Lưu danh mục thất bại: $e')),
+          );
+        }
+      }
+    }
 
     nameController.dispose();
   }

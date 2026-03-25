@@ -51,6 +51,8 @@ class AccountsScreen extends StatelessWidget {
     BuildContext context, {
     Account? existing,
   }) async {
+    final parentContext = context;
+    final messenger = ScaffoldMessenger.maybeOf(parentContext);
     final nameController = TextEditingController(text: existing?.name ?? '');
     final balanceController = TextEditingController(
       text: existing?.balanceStart.toString() ?? '0',
@@ -59,9 +61,9 @@ class AccountsScreen extends StatelessWidget {
 
     final controller = context.read<AccountsController>();
 
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
+    final saved = await showDialog<bool>(
+      context: parentContext,
+      builder: (dialogContext) => AlertDialog(
         title: Text(existing == null ? 'Thêm ví' : 'Sửa ví'),
         content: Form(
           key: formKey,
@@ -82,7 +84,7 @@ class AccountsScreen extends StatelessWidget {
                 validator: (v) {
                   final parsed = int.tryParse((v ?? '').trim());
                   if (parsed == null) return 'Nhập số';
-                  if (parsed < 0) return 'Số dư không được âm';
+                  if (parsed <= 0) return 'Số dư phải lớn hơn 0';
                   return null;
                 },
               ),
@@ -91,48 +93,48 @@ class AccountsScreen extends StatelessWidget {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('Huỷ'),
           ),
           FilledButton(
-            onPressed: () async {
+            onPressed: () {
               if (!formKey.currentState!.validate()) return;
-              final name = nameController.text;
-              final balanceStart = int.tryParse(balanceController.text.trim());
-              if (balanceStart == null) return;
-
-              try {
-                if (existing == null) {
-                  await controller.create(
-                    name: name,
-                    balanceStart: balanceStart,
-                  );
-                } else {
-                  await controller.update(
-                    Account(
-                      id: existing.id,
-                      name: name.trim(),
-                      balanceStart: balanceStart,
-                      createdAt: existing.createdAt,
-                    ),
-                  );
-                }
-              } catch (e) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Lưu ví thất bại: $e')),
-                  );
-                }
-                return;
-              }
-
-              if (context.mounted) Navigator.of(context).pop();
+              Navigator.of(dialogContext).pop(true);
             },
             child: const Text('Lưu'),
           ),
         ],
       ),
     );
+
+    if (saved == true) {
+      final name = nameController.text;
+      final balanceStart = int.tryParse(balanceController.text.trim());
+
+      if (balanceStart != null && parentContext.mounted) {
+        try {
+          if (existing == null) {
+            await controller.create(
+              name: name,
+              balanceStart: balanceStart,
+            );
+          } else {
+            await controller.update(
+              Account(
+                id: existing.id,
+                name: name.trim(),
+                balanceStart: balanceStart,
+                createdAt: existing.createdAt,
+              ),
+            );
+          }
+        } catch (e) {
+          messenger?.showSnackBar(
+            SnackBar(content: Text('Lưu ví thất bại: $e')),
+          );
+        }
+      }
+    }
 
     nameController.dispose();
     balanceController.dispose();
