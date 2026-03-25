@@ -13,9 +13,39 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isRegister = false;
+
+  String? _validateEmail(String? v) {
+    final value = (v ?? '').trim();
+    if (value.isEmpty) return 'Vui lòng nhập email';
+    final emailOk = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value);
+    if (!emailOk) return 'Email không hợp lệ';
+    return null;
+  }
+
+  String? _validatePassword(String? v) {
+    final value = (v ?? '').trim();
+    if (value.isEmpty) return 'Vui lòng nhập mật khẩu';
+    final min = _isRegister ? 8 : 6;
+    if (value.length < min) return 'Mật khẩu tối thiểu $min ký tự';
+    return null;
+  }
+
+  Future<void> _submit(AuthController auth) async {
+    FocusScope.of(context).unfocus();
+    final ok = _formKey.currentState?.validate() ?? false;
+    if (!ok) return;
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    if (_isRegister) {
+      await auth.registerWithEmail(email: email, password: password);
+    } else {
+      await auth.signInWithEmail(email: email, password: password);
+    }
+  }
 
   @override
   void dispose() {
@@ -80,9 +110,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     Container(
                       decoration: AppUI.cardDecoration(),
                       padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
+                      child: Form(
+                        key: _formKey,
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
                           const Text(
                             'Đăng nhập bằng Firebase',
                             style: TextStyle(
@@ -96,18 +129,20 @@ class _LoginScreenState extends State<LoginScreen> {
                             style: TextStyle(color: Theme.of(context).hintColor),
                           ),
                           const SizedBox(height: 16),
-                          TextField(
+                          TextFormField(
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
                             autofillHints: const [AutofillHints.email],
                             decoration: const InputDecoration(labelText: 'Email'),
+                            validator: _validateEmail,
                           ),
                           const SizedBox(height: 12),
-                          TextField(
+                          TextFormField(
                             controller: _passwordController,
                             obscureText: true,
                             autofillHints: const [AutofillHints.password],
                             decoration: const InputDecoration(labelText: 'Mật khẩu'),
+                            validator: _validatePassword,
                           ),
                           const SizedBox(height: 12),
                           if (auth.lastError != null) ...[
@@ -122,21 +157,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           FilledButton(
                             onPressed: auth.isFirebaseInitializing
                                 ? null
-                                : () {
-                                    final email = _emailController.text;
-                                    final password = _passwordController.text;
-                                    if (_isRegister) {
-                                      auth.registerWithEmail(
-                                        email: email,
-                                        password: password,
-                                      );
-                                    } else {
-                                      auth.signInWithEmail(
-                                        email: email,
-                                        password: password,
-                                      );
-                                    }
-                                  },
+                                : () => _submit(auth),
                             child: Text(_isRegister ? 'Tạo tài khoản' : 'Đăng nhập'),
                           ),
                           Row(
@@ -158,7 +179,8 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ],
                           ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],

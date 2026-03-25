@@ -15,6 +15,7 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  final _formKey = GlobalKey<FormState>();
   late TextEditingController _displayNameController;
   bool _initialSynced = false;
 
@@ -89,9 +90,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
                   child: SectionCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+                    child: Form(
+                      key: _formKey,
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                         const Text(
                           'Thông tin hiển thị',
                           style: TextStyle(
@@ -110,6 +114,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           textCapitalization: TextCapitalization.words,
                           onChanged: (_) => setState(() {}),
+                          validator: _validateDisplayName,
                         ),
                         const SizedBox(height: 12),
                         TextFormField(
@@ -121,7 +126,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             prefixIcon: Icon(Icons.email_outlined),
                           ),
                         ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -197,7 +203,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
                   child: FilledButton.icon(
-                    onPressed: profileCtrl.saving ? null : () => _save(profileCtrl),
+                    onPressed: profileCtrl.saving
+                        ? null
+                        : () {
+                            final ok = _formKey.currentState?.validate() ?? false;
+                            if (!ok) return;
+                            _save(profileCtrl);
+                          },
                     icon: profileCtrl.saving
                         ? const SizedBox(
                             width: 20,
@@ -214,6 +226,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
     );
+  }
+
+  String? _validateDisplayName(String? v) {
+    final value = (v ?? '').trim();
+    if (value.isEmpty) return 'Vui lòng nhập tên hiển thị';
+    if (value.length < 3) return 'Tên hiển thị tối thiểu 3 ký tự';
+    if (value.length > 50) return 'Tên hiển thị tối đa 50 ký tự';
+    final ok = RegExp(r'^[\p{L}\p{M}0-9 _.\-]+$', unicode: true).hasMatch(value);
+    if (!ok) return 'Tên chỉ nên gồm chữ, số và khoảng trắng';
+    return null;
   }
 
   Widget _buildAvatar(ProfileController profileCtrl, AuthController auth) {
