@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'app/app.dart';
 import 'services/local/hive_store.dart';
+import 'services/local/local_notifications_service.dart';
 import 'state/accounts_controller.dart';
 import 'state/app_config.dart';
 import 'state/auth_controller.dart';
@@ -19,6 +20,9 @@ Future<void> main() async {
   await Hive.initFlutter();
   final store = HiveStore();
   await store.init();
+
+  // Khởi tạo plugin thông báo local cho Android.
+  await LocalNotificationsService.init();
 
   final appConfig = AppConfig.fromStore(store);
   final authController = AuthController();

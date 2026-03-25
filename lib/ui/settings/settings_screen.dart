@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/app_ui.dart';
 import '../../firebase_bootstrap.dart';
+import '../../services/local/local_notifications_service.dart';
 import '../../state/app_config.dart';
 import '../../state/auth_controller.dart';
 import '../../state/notification_settings_controller.dart';
@@ -159,6 +160,14 @@ class SettingsScreen extends StatelessWidget {
                 const Text(
                   'Thông báo',
                   style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                ),
+                const SizedBox(height: 8),
+                FilledButton.tonalIcon(
+                  onPressed: () async {
+                    await LocalNotificationsService.showTestNow();
+                  },
+                  icon: const Icon(Icons.notifications_active_outlined),
+                  label: const Text('Test thông báo ngay'),
                 ),
                 const SizedBox(height: 8),
                 SwitchListTile(

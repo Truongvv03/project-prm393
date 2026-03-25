@@ -1,10 +1,25 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../services/local/hive_store.dart';
+import '../services/local/local_notifications_service.dart';
 
 class NotificationSettingsController extends ChangeNotifier {
   NotificationSettingsController({required HiveStore store}) : _store = store {
     _load();
+    // Lên lịch notification dựa trên cài đặt hiện tại.
+    unawaited(
+      LocalNotificationsService.scheduleAll(
+        morningEnabled: _morningEnabled,
+        morningTime: _morningTime,
+        expenseEnabled: _expenseEnabled,
+        expenseTime: _expenseTime,
+        weeklyEnabled: _weeklyEnabled,
+        budgetEnabled: _budgetEnabled,
+        budgetThresholdPercent: _budgetThreshold,
+      ),
+    );
   }
 
   final HiveStore _store;
@@ -51,42 +66,119 @@ class NotificationSettingsController extends ChangeNotifier {
     _morningEnabled = v;
     await _store.setSetting(_kMorningEnabled, v);
     notifyListeners();
+    unawaited(
+      LocalNotificationsService.scheduleAll(
+        morningEnabled: _morningEnabled,
+        morningTime: _morningTime,
+        expenseEnabled: _expenseEnabled,
+        expenseTime: _expenseTime,
+        weeklyEnabled: _weeklyEnabled,
+        budgetEnabled: _budgetEnabled,
+        budgetThresholdPercent: _budgetThreshold,
+      ),
+    );
   }
 
   Future<void> setMorningTime(TimeOfDay v) async {
     _morningTime = v;
     await _store.setSetting(_kMorningTime, _formatTime(v));
     notifyListeners();
+    unawaited(
+      LocalNotificationsService.scheduleAll(
+        morningEnabled: _morningEnabled,
+        morningTime: _morningTime,
+        expenseEnabled: _expenseEnabled,
+        expenseTime: _expenseTime,
+        weeklyEnabled: _weeklyEnabled,
+        budgetEnabled: _budgetEnabled,
+        budgetThresholdPercent: _budgetThreshold,
+      ),
+    );
   }
 
   Future<void> setExpenseEnabled(bool v) async {
     _expenseEnabled = v;
     await _store.setSetting(_kExpenseEnabled, v);
     notifyListeners();
+    unawaited(
+      LocalNotificationsService.scheduleAll(
+        morningEnabled: _morningEnabled,
+        morningTime: _morningTime,
+        expenseEnabled: _expenseEnabled,
+        expenseTime: _expenseTime,
+        weeklyEnabled: _weeklyEnabled,
+        budgetEnabled: _budgetEnabled,
+        budgetThresholdPercent: _budgetThreshold,
+      ),
+    );
   }
 
   Future<void> setExpenseTime(TimeOfDay v) async {
     _expenseTime = v;
     await _store.setSetting(_kExpenseTime, _formatTime(v));
     notifyListeners();
+    unawaited(
+      LocalNotificationsService.scheduleAll(
+        morningEnabled: _morningEnabled,
+        morningTime: _morningTime,
+        expenseEnabled: _expenseEnabled,
+        expenseTime: _expenseTime,
+        weeklyEnabled: _weeklyEnabled,
+        budgetEnabled: _budgetEnabled,
+        budgetThresholdPercent: _budgetThreshold,
+      ),
+    );
   }
 
   Future<void> setBudgetEnabled(bool v) async {
     _budgetEnabled = v;
     await _store.setSetting(_kBudgetEnabled, v);
     notifyListeners();
+    unawaited(
+      LocalNotificationsService.scheduleAll(
+        morningEnabled: _morningEnabled,
+        morningTime: _morningTime,
+        expenseEnabled: _expenseEnabled,
+        expenseTime: _expenseTime,
+        weeklyEnabled: _weeklyEnabled,
+        budgetEnabled: _budgetEnabled,
+        budgetThresholdPercent: _budgetThreshold,
+      ),
+    );
   }
 
   Future<void> setBudgetThreshold(int v) async {
     _budgetThreshold = v.clamp(0, 100);
     await _store.setSetting(_kBudgetThreshold, _budgetThreshold);
     notifyListeners();
+    unawaited(
+      LocalNotificationsService.scheduleAll(
+        morningEnabled: _morningEnabled,
+        morningTime: _morningTime,
+        expenseEnabled: _expenseEnabled,
+        expenseTime: _expenseTime,
+        weeklyEnabled: _weeklyEnabled,
+        budgetEnabled: _budgetEnabled,
+        budgetThresholdPercent: _budgetThreshold,
+      ),
+    );
   }
 
   Future<void> setWeeklyEnabled(bool v) async {
     _weeklyEnabled = v;
     await _store.setSetting(_kWeeklyEnabled, v);
     notifyListeners();
+    unawaited(
+      LocalNotificationsService.scheduleAll(
+        morningEnabled: _morningEnabled,
+        morningTime: _morningTime,
+        expenseEnabled: _expenseEnabled,
+        expenseTime: _expenseTime,
+        weeklyEnabled: _weeklyEnabled,
+        budgetEnabled: _budgetEnabled,
+        budgetThresholdPercent: _budgetThreshold,
+      ),
+    );
   }
 
   static TimeOfDay? _parseTime(String? raw) {

@@ -53,9 +53,7 @@ Dữ liệu tài chính chính lưu trên **Firestore** (theo user); Hive dùng 
 
 Khi chưa cấu hình Firebase, cần hoàn thiện `lib/firebase_options.dart` để đăng nhập và đồng bộ dữ liệu.
 
-## Phân vùng code cho nhóm (5 người)
 
-Xem file **[docs/PHAN_CODE_NHOM.md](docs/PHAN_CODE_NHOM.md)** — mỗi thành viên có danh sách file/thư mục cụ thể để đọc hiểu và làm SRS.
 
 ## Tính năng MVP hiện có
 
